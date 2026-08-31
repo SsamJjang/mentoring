@@ -17,7 +17,7 @@ export default function PostCard({ post }: { post: Post }) {
             src={post.cover_url}
             alt=""
             loading="lazy"
-            className="hidden size-20 shrink-0 rounded-sm border border-[var(--rule)] object-cover sm:block"
+            className="hidden size-20 shrink-0 rounded-lg border border-[var(--rule)] object-cover sm:block"
           />
         )}
 

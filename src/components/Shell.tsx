@@ -42,8 +42,8 @@ export default function Shell() {
   return (
     <div className="min-h-dvh md:flex">
       {/* ---- desktop left rail ---------------------------------------- */}
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r-2 border-[var(--rule)] bg-[var(--panel)] md:flex">
-        <Link to="/" className="block border-b-2 border-[var(--rule)] px-5 py-5">
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-[var(--rule)] bg-[var(--panel)] md:flex">
+        <Link to="/" className="block border-b border-[var(--rule)] px-5 py-5">
           <Wordmark size={30} />
         </Link>
 
@@ -71,7 +71,7 @@ export default function Shell() {
           ))}
         </nav>
 
-        <div className="border-t-2 border-[var(--rule)] p-3">
+        <div className="border-t border-[var(--rule)] p-3">
           {profile && (
             <Link
               to="/me"
@@ -105,7 +105,7 @@ export default function Shell() {
       </aside>
 
       {/* ---- mobile top strip ----------------------------------------- */}
-      <header className="sticky top-0 z-40 flex items-center gap-3 border-b-2 border-[var(--rule)] bg-[var(--panel)] px-4 py-3 md:hidden">
+      <header className="sticky top-0 z-40 flex items-center gap-3 border-b border-[var(--rule)] bg-[var(--panel)] px-4 py-3 md:hidden">
         <Link to="/" className="flex items-center gap-2">
           <Logo size={26} />
           <span className="display text-sm">Mentoring</span>
@@ -116,7 +116,7 @@ export default function Shell() {
               key={l.to}
               to={l.to}
               className={({ isActive }) =>
-                `btn btn-ghost px-2 py-1 text-xs ${isActive ? 'bg-[var(--ink)] text-[var(--paper)]' : ''}`
+                `btn btn-ghost px-2 py-1 text-xs ${isActive ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]' : ''}`
               }
             >
               {l.label}
@@ -141,7 +141,7 @@ export default function Shell() {
       </main>
 
       {/* ---- mobile bottom tabs --------------------------------------- */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t-2 border-[var(--rule)] bg-[var(--panel)] md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-[var(--rule)] bg-[var(--panel)] md:hidden">
         {tabs.map((l) => (
           <NavLink
             key={l.to}

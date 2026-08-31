@@ -68,16 +68,14 @@ export default function Admin() {
 
       {/* Tabs are a single bordered strip with hard dividers, matching the
           filter control on the notices page. */}
-      <div className="mb-6 flex overflow-x-auto border border-[var(--rule)]">
+      <div className="seg mb-6 max-w-full overflow-x-auto">
         {TABS.map((t) => (
           <button
             key={t.key}
             type="button"
             onClick={() => setTab(t.key)}
             aria-pressed={tab === t.key}
-            className={`shrink-0 border-r border-[var(--rule)] px-4 py-2 text-sm font-medium transition last:border-r-0 ${
-              tab === t.key ? 'bg-[var(--ink)] text-[var(--paper)]' : 'muted hover:bg-[var(--panel)]'
-            }`}
+            className={`seg-btn shrink-0 ${tab === t.key ? 'seg-btn-on' : ''}`}
           >
             {t.label}
           </button>

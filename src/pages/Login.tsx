@@ -34,17 +34,11 @@ export default function Login() {
           </div>
         </div>
 
-        <h1 className="display mt-10 text-4xl sm:text-5xl">
-          Clock in.
-          <br />
-          <span className="mark">Log the hour.</span>
-          <br />
-          Go home.
-        </h1>
+        <h1 className="display mt-10 text-2xl sm:text-3xl">Welcome back</h1>
 
-        <p className="mt-5 text-sm muted">
-          Members only. Sign in with the school Google account that’s on the mentor roster — there
-          is no sign-up form.
+        <p className="mt-3 text-sm muted">
+          Sign in to clock in, check the week’s schedule, and see your hours. Members only — use the
+          school Google account that’s on the mentor roster. There’s no sign-up form.
         </p>
 
         {!isConfigured && (

@@ -33,6 +33,9 @@ export default function Schedule() {
   const [mineOnly, setMineOnly] = useState(false)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState<string | null>(null)
+  /** Which shift+date the mentor is currently writing a reason for. */
+  const [callingOut, setCallingOut] = useState<string | null>(null)
+  const [reason, setReason] = useState('')
   const [msg, setMsg] = useState<{ tone: 'success' | 'error'; text: string } | null>(null)
 
   const days = useMemo(() => weekDates(weekOf), [weekOf])
@@ -56,12 +59,6 @@ export default function Schedule() {
   const skipped = useMemo(() => absenceIndex(absences), [absences])
 
   async function callOut(shift: Shift, date: Date) {
-    const reason = window.prompt(
-      `Can’t make ${WEEKDAY_SHORT[date.getDay()]} ${date.getDate()}? A short reason helps whoever covers.`,
-      '',
-    )
-    if (reason === null) return
-
     setBusy(shift.id + dayKey(date))
     setMsg(null)
 
@@ -74,6 +71,8 @@ export default function Schedule() {
     if (error) setMsg({ tone: 'error', text: rpcMessage(error) })
     else {
       setMsg({ tone: 'success', text: 'Marked. The desk shows you as out for that day.' })
+      setCallingOut(null)
+      setReason('')
       await load()
     }
     setBusy(null)
@@ -164,7 +163,7 @@ export default function Schedule() {
             return (
               <div
                 key={key}
-                className={`panel flex flex-col ${isToday ? 'border-2 border-[var(--accent)]' : ''}`}
+                className={`panel flex flex-col ${isToday ? 'border-[var(--accent)]' : ''}`}
               >
                 <div className="flex items-baseline justify-between border-b border-[var(--rule)] px-4 py-2.5">
                   <span className="display text-base">
@@ -225,15 +224,52 @@ export default function Schedule() {
                                 </p>
                               )}
 
-                              {canCallOut && (
+                              {canCallOut && callingOut !== s.id + key && (
                                 <button
                                   type="button"
-                                  disabled={busy === s.id + key}
-                                  onClick={() => void callOut(s, date)}
-                                  className="btn btn-ghost mt-2 px-2 py-1 text-xs"
+                                  onClick={() => {
+                                    setCallingOut(s.id + key)
+                                    setReason('')
+                                  }}
+                                  className="btn btn-ghost mt-2 px-3 py-1.5 text-xs"
                                 >
                                   Can’t make it
                                 </button>
+                              )}
+
+                              {canCallOut && callingOut === s.id + key && (
+                                <form
+                                  className="mt-2 space-y-2"
+                                  onSubmit={(e) => {
+                                    e.preventDefault()
+                                    void callOut(s, date)
+                                  }}
+                                >
+                                  <input
+                                    autoFocus
+                                    className="field text-sm"
+                                    value={reason}
+                                    onChange={(e) => setReason(e.target.value)}
+                                    placeholder="Reason (helps whoever covers)"
+                                    aria-label="Reason for calling out"
+                                  />
+                                  <div className="flex gap-2">
+                                    <button
+                                      type="submit"
+                                      disabled={busy === s.id + key}
+                                      className="btn btn-primary px-3 py-1.5 text-xs"
+                                    >
+                                      {busy === s.id + key ? 'Sending…' : 'Confirm'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setCallingOut(null)}
+                                      className="btn btn-ghost px-3 py-1.5 text-xs"
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                </form>
                               )}
 
                               {lockedSoon && (

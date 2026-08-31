@@ -28,6 +28,10 @@ export default function SessionsTab() {
   })
 
   const load = useCallback(async () => {
+    // Settle anything left open past its cutoff first, so the table below
+    // never shows a week-old session as still running.
+    await supabase.rpc('close_stale_sessions')
+
     const [sessionRes, profileRes] = await Promise.all([
       supabase
         .from('sessions')
@@ -116,7 +120,7 @@ export default function SessionsTab() {
   }, [sessions, query])
 
   const openNow = sessions.filter((s) => !s.clock_out_at)
-  const flagged = sessions.filter((s) => s.auto_closed)
+  const flagged = sessions.filter((s) => s.voided)
 
   if (loading) return <Spinner />
 
@@ -141,8 +145,9 @@ export default function SessionsTab() {
       {flagged.length > 0 && (
         <div className="mb-4">
           <Notice tone="error">
-            {flagged.length} session{flagged.length === 1 ? '' : 's'} hit the cap — someone forgot
-            to clock out. Correct the credited hours below.
+            {flagged.length} session{flagged.length === 1 ? '' : 's'} count for nothing — someone
+            forgot to clock out before the cutoff. Correct the credited hours below if they really
+            were there.
           </Notice>
         </div>
       )}
@@ -268,7 +273,7 @@ export default function SessionsTab() {
                   <td className="readout whitespace-nowrap px-3 py-2.5 font-semibold">
                     {s.hours == null ? '—' : hoursLabel(s.hours)}
                     {s.source === 'manual' && <span className="chip chip-quiet ml-2">manual</span>}
-                    {s.auto_closed && <span className="chip chip-quiet ml-2">capped</span>}
+                    {s.voided && <span className="chip chip-quiet ml-2">not counted</span>}
                   </td>
                   <td className="max-w-40 truncate px-3 py-2.5 muted">{s.note ?? '—'}</td>
                   <td className="px-3 py-2.5">

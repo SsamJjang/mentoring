@@ -52,7 +52,7 @@ export default function NoticeDetail() {
         </div>
       )}
 
-      <header className="mt-6 border-b-2 border-[var(--rule)] pb-6">
+      <header className="mt-6 border-b border-[var(--rule)] pb-6">
         <div className="flex flex-wrap items-center gap-2">
           <CategoryChip category={post.category} />
           {post.pinned && <span className="chip chip-quiet">Pinned</span>}
@@ -64,7 +64,7 @@ export default function NoticeDetail() {
           )}
         </div>
 
-        <h1 className="display mt-4 text-4xl sm:text-5xl">{post.title}</h1>
+        <h1 className="display mt-3 text-2xl sm:text-3xl">{post.title}</h1>
 
         {post.summary && <p className="mt-4 text-base muted">{post.summary}</p>}
 
@@ -86,7 +86,7 @@ export default function NoticeDetail() {
         <img
           src={post.cover_url}
           alt=""
-          className="mt-8 w-full rounded-sm border border-[var(--rule)] object-cover"
+          className="mt-8 w-full rounded-lg border border-[var(--rule)] object-cover"
         />
       )}
 

@@ -107,7 +107,9 @@ export function slugify(title: string) {
 
 export function gradeLabel(grade: number | null | undefined) {
   if (!grade) return null
-  return { 9: 'Freshman', 10: 'Sophomore', 11: 'Junior', 12: 'Senior' }[grade] ?? `Grade ${grade}`
+  // 8th graders mentor too, and they have no high-school class name.
+  return { 8: '8th grade', 9: 'Freshman', 10: 'Sophomore', 11: 'Junior', 12: 'Senior' }[grade] ??
+    `Grade ${grade}`
 }
 
 export function formatPhone(phone: string | null | undefined) {

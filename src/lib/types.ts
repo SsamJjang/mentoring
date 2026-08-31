@@ -77,8 +77,10 @@ export interface Session {
   hours: number | null
   note: string | null
   source: 'clock' | 'manual'
-  /** A forgotten clock-out that the server capped. Worth flagging. */
+  /** Closed by the system rather than by the mentor tapping out. */
   auto_closed: boolean
+  /** Settled but worth nothing — not clocked out before the cutoff. */
+  voided: boolean
   edited_by: string | null
   created_at: string
   profile?: Pick<Profile, 'id' | 'full_name' | 'avatar_url' | 'grade'> | null
@@ -112,19 +114,22 @@ export interface ClubSettings {
   club_name: string
   school_year: string
   timezone: string
-  hours_goal: number
   round_minutes: number
   grace_minutes: number
-  max_session_minutes: number
+  /** Local 'HH:MM:SS'. A session not closed by this counts for nothing. */
+  cutoff_time: string
   absence_notice_hours: number
   site_url: string | null
 }
 
 export interface DailyCode {
   on_date: string
-  code: string
+  /** Posted by the door — needed to start a session. */
+  in_code: string
+  /** Posted alongside it — needed to finish one, so leaving proves presence too. */
+  out_code: string
   created_at: string
-  /** Which officer issued it. Returned by today_code()/rotate_code(). */
+  /** Which officer issued them. */
   created_by: string | null
 }
 

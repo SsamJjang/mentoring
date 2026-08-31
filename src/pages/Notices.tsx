@@ -60,18 +60,14 @@ export default function Notices() {
       {/* Filters are square segmented buttons in a single bordered strip,
           rather than Key Club's row of loose pills. */}
       <div className="mb-8 flex flex-wrap items-center gap-3">
-        <div className="inline-flex border border-[var(--rule)]">
+        <div className="seg">
           {FILTERS.map((f) => (
             <button
               key={f.key}
               type="button"
               onClick={() => setFilter(f.key)}
               aria-pressed={filter === f.key}
-              className={`border-r border-[var(--rule)] px-4 py-2 text-sm font-medium transition last:border-r-0 ${
-                filter === f.key
-                  ? 'bg-[var(--ink)] text-[var(--paper)]'
-                  : 'muted hover:bg-[var(--panel)]'
-              }`}
+              className={`seg-btn ${filter === f.key ? 'seg-btn-on' : ''}`}
             >
               {f.label}
             </button>
@@ -98,7 +94,7 @@ export default function Notices() {
       ) : visible.length === 0 ? (
         <Empty title="Nothing matches">Try a different filter or search term.</Empty>
       ) : (
-        <div className="border-t-2 border-[var(--rule)]">
+        <div className="border-t border-[var(--rule)]">
           {visible.map((p) => (
             <PostCard key={p.id} post={p} />
           ))}

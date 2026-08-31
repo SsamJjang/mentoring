@@ -36,10 +36,9 @@ export default function SettingsTab() {
         club_name: settings.club_name,
         school_year: settings.school_year,
         timezone: settings.timezone.trim(),
-        hours_goal: Number(settings.hours_goal),
         round_minutes: Number(settings.round_minutes),
         grace_minutes: Number(settings.grace_minutes),
-        max_session_minutes: Number(settings.max_session_minutes),
+        cutoff_time: settings.cutoff_time,
         absence_notice_hours: Number(settings.absence_notice_hours),
         site_url: settings.site_url || null,
       })
@@ -91,16 +90,6 @@ export default function SettingsTab() {
             An IANA name. This is what decides when the daily code rolls over.
           </p>
         </div>
-        <div>
-          <label className="label">Yearly hours goal</label>
-          <input
-            type="number"
-            min="1"
-            className="field"
-            value={settings.hours_goal}
-            onChange={(e) => setSettings({ ...settings, hours_goal: Number(e.target.value) })}
-          />
-        </div>
       </div>
 
       <div className="border-t border-[var(--rule)] pt-5">
@@ -131,17 +120,18 @@ export default function SettingsTab() {
             />
           </div>
           <div>
-            <label className="label">Cap a session at (minutes)</label>
+            <label className="label">Cutoff time</label>
             <input
-              type="number"
-              min="30"
+              type="time"
+              required
               className="field"
-              value={settings.max_session_minutes}
-              onChange={(e) =>
-                setSettings({ ...settings, max_session_minutes: Number(e.target.value) })
-              }
+              value={settings.cutoff_time.slice(0, 5)}
+              onChange={(e) => setSettings({ ...settings, cutoff_time: e.target.value })}
             />
-            <p className="mt-1 text-xs muted">A forgotten clock-out stops here and gets flagged.</p>
+            <p className="mt-1 text-xs muted">
+              A session still open at this time counts for nothing. Push it later if mentoring runs
+              into the evening.
+            </p>
           </div>
           <div>
             <label className="label">Absence notice (hours)</label>
@@ -167,6 +157,7 @@ export default function SettingsTab() {
             <li>{settings.round_minutes - 5} min → {example(settings.round_minutes - 5)} hrs</li>
             <li>{settings.round_minutes + 5} min → {example(settings.round_minutes + 5)} hrs</li>
             <li>120 min → {example(120)} hrs</li>
+            <li>still clocked in at {settings.cutoff_time.slice(0, 5)} → nothing</li>
           </ul>
         </div>
       </div>

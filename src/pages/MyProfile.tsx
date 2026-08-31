@@ -134,7 +134,7 @@ export default function MyProfile() {
 
           <section className="panel p-6">
             <p className="tag">Appearance</p>
-            <div className="mt-3 inline-flex border border-[var(--rule)]">
+            <div className="seg mt-3">
               {[
                 { value: false, label: 'Light' },
                 { value: true, label: 'Dark' },
@@ -144,9 +144,7 @@ export default function MyProfile() {
                   type="button"
                   onClick={() => setDark(opt.value)}
                   aria-pressed={dark === opt.value}
-                  className={`border-r border-[var(--rule)] px-5 py-1.5 text-sm font-medium transition last:border-r-0 ${
-                    dark === opt.value ? 'bg-[var(--ink)] text-[var(--paper)]' : 'muted'
-                  }`}
+                  className={`seg-btn ${dark === opt.value ? 'seg-btn-on' : ''}`}
                 >
                   {opt.label}
                 </button>

@@ -190,7 +190,7 @@ export default function RosterTab() {
                 onChange={(e) => setDraft({ ...draft, grade: e.target.value })}
               >
                 <option value="">—</option>
-                {[9, 10, 11, 12].map((g) => (
+                {[8, 9, 10, 11, 12].map((g) => (
                   <option key={g} value={g}>
                     {gradeLabel(g)}
                   </option>

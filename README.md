@@ -1,8 +1,8 @@
 # Mentoring Club
 
 A private site for our school's mentoring club: the weekly shift schedule,
-notices, and hour tracking that runs off a **QR code and a daily 6-digit code**
-taped to the learning-center wall.
+notices, and hour tracking that runs off a **QR code and two daily 6-digit
+codes** taped to the learning-center wall.
 
 **There is no sign-up form.** Mentors sign in with Google, and only emails
 already on the roster are let through — everyone else is rejected by the
@@ -15,29 +15,32 @@ Static React build → deploys to Cloudflare Pages with no server.
 ## What makes this different from a timesheet
 
 Nobody types an hour. A mentor scans the QR on the wall, types the six digits
-from the sticky note under it, and taps **Clock in**. When they leave, they tap
-**Clock out**. The server stamps both instants.
+from the **sign-in note**, and taps **Clock in**. When they leave they type the
+**sign-out code** — a different six digits, on a second note at the desk — and
+tap **Clock out**. The server stamps both instants.
 
-- The **code proves presence.** A QR code alone proves nothing — it can be
-  photographed and scanned from a bedroom. The code is on paper *inside the
-  room*, so having it is evidence of having been there.
-- The code is **never sent to a mentor's browser.** `daily_codes` has row level
-  security on with **no select policy at all**. The only readers are two
-  `SECURITY DEFINER` functions: `today_code()`, which checks `is_officer()`
-  itself, and `clock_in()`, which compares but never returns it.
-- It **resets at local midnight** on its own. There is no cron job to forget —
-  the code is keyed by date and generated the first time an officer looks at it.
+- **Two codes, because one is not enough.** A code proves presence: it is on
+  paper *inside the room*, so having it means having been there. But a single
+  code, read once in the morning, would work from a bedroom that evening. The
+  separate sign-out code means being at the desk to finish as well as to start.
+- Neither code is **ever sent to a mentor's browser.** `daily_codes` has row
+  level security on with **no select policy at all**. The only readers are
+  `today_code()`, which checks `is_officer()` itself, and `clock_in()` /
+  `clock_out()`, which compare but never return them. There is nothing to find
+  in the network tab.
+- Both **reset at local midnight** on their own. No cron job to forget — they
+  are keyed by date and generated the first time an officer looks.
 - Time is credited **generously**: rounded **up** to the nearest 30 minutes.
-  35 minutes in the room is a full hour. Being a few minutes late or leaving a
-  few minutes early costs nothing.
-- Under 10 minutes logs **nothing** — that's the mis-tap guard.
-- A forgotten clock-out is **capped at 5 hours** and flagged, so it never
-  becomes a full night.
+  35 minutes in the room is a full hour. A few minutes late costs nothing.
+- Under 10 minutes logs **nothing** — the mis-tap guard.
+- **Clock out before 7:00 PM or the session is worth nothing.** Not capped —
+  cancelled. It stays in the log marked *not counted*, so the mentor can see
+  why and an officer can correct a genuine case. Forgetting has to cost the
+  hour, or people keep forgetting.
 
-Every one of those numbers is a row in `club_settings`, editable from
+Every one of those numbers — the rounding unit, the grace window, the cutoff
+time, the absence deadline — is a row in `club_settings`, editable from
 **Admin → Settings** without a redeploy.
-
----
 
 ## Stack
 
@@ -83,8 +86,8 @@ This is the allowlist. Supabase → **Table Editor → `mentors`** → insert a 
 |---|---|
 | `email` | your school Google address |
 | `full_name` | your name |
-| `grade` | 9–12 |
-| `role` | **`admin`** ← so you can see the daily code |
+| `grade` | 8–12 |
+| `role` | **`admin`** ← so you can see the daily codes |
 | `active` | `true` |
 
 An email that is not here **cannot sign in**. Once you're in, add everyone else
@@ -109,12 +112,15 @@ npm run dev
 
 ### 5. Put the poster up
 
-Open **Admin → Daily code**. It shows two things:
+Open **Admin → Daily code**. It shows:
 
 - **The QR target URL** — permanent. Generate a QR from it once, print it,
   laminate it. It never changes.
-- **Today's six digits** — write these on a sticky note under the QR each
-  morning. That note is the only thing anyone has to replace.
+- **Today's two codes** — the sign-in code goes on a note under the QR by the
+  door; the sign-out code goes on a second note at the desk. Those two notes
+  are the only thing anyone has to replace each morning.
+
+Either code can be reissued on its own from that tab if it leaks.
 
 ---
 
@@ -158,7 +164,7 @@ client-side checks would be theatre.
 2. **Ongoing access.** Every RLS policy calls `is_mentor()`, which re-joins
    `profiles` to `mentors`. Flip someone's `active` to `false` and their next
    request returns nothing — no redeploy, no cache to bust.
-3. **Officer powers.** `is_officer()` gates the daily code, the rota, and
+3. **Officer powers.** `is_officer()` gates the daily codes, the rota, and
    correcting hours. `role` is authoritative in `mentors`; changing it there
    syncs to `profiles`, and mentors cannot edit their own role.
 
@@ -188,7 +194,7 @@ un-cancel an hour beforehand and leave the desk uncovered.
 | role | can |
 |---|---|
 | `mentor` | clock in/out, see the schedule, call out, read notices, edit their own profile |
-| `officer` | everything above + see and rotate the daily code, build the rota, correct hours, manage the roster, write notices |
+| `officer` | everything above + see and reissue the daily codes, build the rota, correct hours, manage the roster, write notices |
 | `admin` | same as officer (kept as a separate label for the adviser) |
 
 ---

@@ -36,7 +36,7 @@ function ToolbarButton({
       title={title}
       aria-label={title}
       aria-pressed={active}
-      className={`grid size-8 place-items-center rounded-sm text-sm transition disabled:opacity-40 ${
+      className={`grid size-8 place-items-center rounded-lg text-sm transition disabled:opacity-40 ${
         active
           ? 'btn-accent border-0'
           : 'hover:bg-[var(--paper)] text-[var(--ink)]'
@@ -107,7 +107,7 @@ function Toolbar({ editor }: { editor: Editor }) {
             editor.chain().focus().toggleHeading({ level }).run()
           }
         }}
-        className="mr-1 rounded-sm border border-[var(--rule)] bg-transparent px-2 py-1 text-sm"
+        className="mr-1 rounded-lg border border-[var(--rule)] bg-transparent px-2 py-1 text-sm"
         aria-label="Text style"
       >
         <option value="p">Normal text</option>

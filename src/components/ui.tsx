@@ -23,14 +23,14 @@ export function Avatar({
         alt=""
         style={style}
         referrerPolicy="no-referrer"
-        className="shrink-0 rounded-sm border border-[var(--rule)] object-cover"
+        className="shrink-0 rounded-lg border border-[var(--rule)] object-cover"
       />
     )
   }
   return (
     <div
       style={style}
-      className="grid shrink-0 place-items-center rounded-sm border border-[var(--rule)] bg-[var(--paper)] font-mono font-medium"
+      className="grid shrink-0 place-items-center rounded-lg border border-[var(--rule)] bg-[var(--paper)] font-mono font-medium"
       aria-hidden
     >
       {initials(name)}
@@ -64,7 +64,7 @@ export function Spinner({ label = 'Loading' }: { label?: string }) {
  */
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="border-t-2 border-[var(--rule)] py-8">
+    <div className="border-t border-[var(--rule)] py-8">
       <p className="display text-lg">{title}</p>
       {children && <p className="mt-1.5 max-w-md text-sm muted">{children}</p>}
     </div>
@@ -81,13 +81,13 @@ export function Notice({
   // Tone is carried by a thick left rule rather than a tinted fill, so the
   // panel background stays the same everywhere on the page.
   const rules = {
-    info: 'border-l-[var(--ink)]',
-    error: 'border-l-[#b3261e] dark:border-l-[#ff8a80]',
-    success: 'border-l-[var(--accent)]',
+    info: 'border-l-[var(--rule)]',
+    error: 'border-l-[var(--danger)]',
+    success: 'border-l-[var(--sage)]',
   }
   return (
     <div
-      className={`border border-[var(--rule)] border-l-4 bg-[var(--panel)] px-4 py-3 text-sm ${rules[tone]}`}
+      className={`rounded-lg border border-[var(--rule)] border-l-4 bg-[var(--panel)] px-4 py-3 text-sm ${rules[tone]}`}
       role="status"
     >
       {children}
@@ -112,9 +112,9 @@ export function PageHead({
   action?: ReactNode
 }) {
   return (
-    <header className="mb-8 border-b-2 border-[var(--rule)] pb-6">
+    <header className="mb-8 border-b border-[var(--rule)] pb-6">
       {tag && <p className="tag">{tag}</p>}
-      <h1 className="display mt-2 text-4xl sm:text-5xl">{title}</h1>
+      <h1 className="display mt-1.5 text-2xl sm:text-3xl">{title}</h1>
       {subtitle && <p className="mt-3 max-w-2xl text-sm muted">{subtitle}</p>}
       {action && <div className="mt-5 flex flex-wrap gap-2">{action}</div>}
     </header>
@@ -137,12 +137,12 @@ export function Readout({
 }) {
   return (
     <div
-      className={`border border-[var(--rule)] px-4 py-3 ${
-        accent ? 'bg-[var(--accent)] text-[var(--on-accent)]' : 'bg-[var(--panel)]'
+      className={`rounded-lg border border-[var(--rule)] px-4 py-3 ${
+        accent ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]' : 'bg-[var(--panel)] shadow-[var(--shadow)]'
       }`}
     >
-      <div className={`tag ${accent ? 'text-[var(--on-accent)] opacity-70' : ''}`}>{label}</div>
-      <div className="readout mt-1 text-2xl font-bold">{value}</div>
+      <div className="tag">{label}</div>
+      <div className="readout mt-1 text-2xl font-semibold">{value}</div>
     </div>
   )
 }

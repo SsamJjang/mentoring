@@ -1,66 +1,78 @@
 @import 'tailwindcss';
 
 /* =====================================================================
-   Mentoring Club's design language, set up to be unmistakably NOT Key
-   Club. Where that site is soft — navy and gold, a serif display face,
-   16px rounded cards, a centred top nav — this one is:
+   Mentoring Club — soft and warm.
 
-     ink + acid       near-black on warm paper, one loud lime accent
-     square           2px radius, hard 1px rules, no blur, no gradient
-     grotesk + mono   Space Grotesk for text, JetBrains Mono for anything
-                      countable (hours, codes, times) — numbers read as
-                      instrument readouts, which is what they are
-     left rail        navigation is a vertical sidebar, not a top bar
+   The structure is unchanged (left rail, square-ish panels, mono numerals
+   where digits need to line up). What changed is the volume:
 
-   Both themes are defined here in full; nothing is left to a media query
-   alone, because the toggle has to be able to win in either direction.
+     paper not white     warm cream ground, warm dark-grey ink — no pure
+                         black anywhere, which is what made the old grid
+                         feel like a form to be filled in under a lamp
+     borders recede      hairline warm greys carry separation, with a very
+                         soft shadow doing the rest; nothing is outlined
+                         in ink any more
+     one muted accent    clay, used sparingly, plus a sage reserved for
+                         "you're finished" states
+     quiet labels        sentence case at normal tracking, instead of the
+                         uppercase mono tags that shouted from every block
+     softer corners      10px, and generous padding
+
+   Both themes are defined in full; nothing depends on a media query alone,
+   so the toggle wins in either direction.
    ===================================================================== */
 
 @theme {
   --font-sans: 'Space Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  --color-acid-100: #f2fdc4;
-  --color-acid-200: #e6fb8f;
-  --color-acid-300: #d8f855;
-  --color-acid-400: #c8f31d;
-  --color-acid-500: #a8d40a;
-  --color-acid-600: #7fa406;
-  --color-acid-700: #5c7605;
-
-  --color-ink-50: #f7f7f4;
-  --color-ink-100: #eceae3;
-  --color-ink-200: #d8d5c9;
-  --color-ink-300: #b4afa0;
-  --color-ink-400: #85806f;
-  --color-ink-500: #5a5648;
-  --color-ink-600: #3b382e;
-  --color-ink-700: #26241d;
-  --color-ink-800: #1a1915;
-  --color-ink-900: #111110;
 }
 
 :root {
-  --paper: #f4f3ee;   /* the page */
-  --panel: #ffffff;   /* raised surfaces */
-  --ink: #111110;
-  --ink-soft: #5a5648;
-  --rule: #111110;    /* borders are ink, not grey — that is the look */
-  --rule-soft: #d8d5c9;
-  --accent: #c8f31d;
-  --on-accent: #111110;
+  --paper: #f7f4ef; /* the page — warm cream, never white */
+  --panel: #fffdfa; /* raised surfaces */
+  --ink: #33302b; /* warm near-black, softened */
+  --ink-soft: #7c756a;
+  --rule: #e7e1d7; /* hairline, warm */
+  --rule-soft: #f1ece4;
+
+  --accent: #b0785c; /* muted clay — fills and primary buttons */
+  --accent-ink: #8a5940; /* clay dark enough to read as text */
+  --accent-soft: #f2e6dd; /* pale clay wash for chips and active states */
+  --on-accent: #fffdfa;
+
+  --sage: #7d9471; /* "done" — clock-out, success */
+  --sage-soft: #e8eee4;
+  --danger: #a8564b;
+  --danger-soft: #f6e5e2;
+
+  --radius: 0.625rem;
+  --shadow: 0 1px 2px rgb(51 48 43 / 0.05), 0 2px 6px rgb(51 48 43 / 0.04);
+  --shadow-lift: 0 2px 6px rgb(51 48 43 / 0.06), 0 8px 20px rgb(51 48 43 / 0.06);
+
   color-scheme: light;
 }
 
 html.dark {
-  --paper: #111110;
-  --panel: #1a1915;
-  --ink: #f4f3ee;
-  --ink-soft: #b4afa0;
-  --rule: #3b382e;
-  --rule-soft: #26241d;
-  --accent: #d8f855;
-  --on-accent: #111110;
+  --paper: #211f1c;
+  --panel: #2a2724;
+  --ink: #f1ece4;
+  --ink-soft: #a79e92;
+  --rule: #3c3733;
+  --rule-soft: #332f2b;
+
+  --accent: #cd9070;
+  --accent-ink: #dda887;
+  --accent-soft: #3a2e27;
+  --on-accent: #211f1c;
+
+  --sage: #9ab38d;
+  --sage-soft: #2c332a;
+  --danger: #d9887c;
+  --danger-soft: #3a2724;
+
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 2px 6px rgb(0 0 0 / 0.16);
+  --shadow-lift: 0 2px 6px rgb(0 0 0 / 0.24), 0 8px 20px rgb(0 0 0 / 0.24);
+
   color-scheme: dark;
 }
 
@@ -72,91 +84,81 @@ html.dark {
     -webkit-font-smoothing: antialiased;
   }
 
-  /* A square accent ring rather than a rounded one — matches the geometry. */
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
-    border-radius: 0;
+    border-radius: 4px;
   }
 
   ::selection {
-    background: var(--accent);
-    color: var(--on-accent);
+    background: var(--accent-soft);
+    color: var(--accent-ink);
   }
 }
 
 @layer components {
   /* ---- surfaces --------------------------------------------------- */
 
-  /* Hard-edged panel. No shadow: separation comes from the rule. */
   .panel {
     background: var(--panel);
     border: 1px solid var(--rule);
-    border-radius: 2px;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
   }
 
-  /* The one piece of decoration in the system — an offset block behind a
-     panel, which reads as printed registration rather than as a shadow. */
+  /* Was a hard offset colour block. Now it is simply the same panel,
+     lifted — the emphasis is depth rather than a second colour. */
   .panel-offset {
     position: relative;
   }
-  .panel-offset::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    translate: 6px 6px;
-    background: var(--accent);
-    border-radius: 2px;
-    z-index: -1;
+  .panel-offset > .panel {
+    box-shadow: var(--shadow-lift);
+    border-color: var(--rule);
   }
 
   .muted {
     color: var(--ink-soft);
   }
 
-  .rule {
-    border-color: var(--rule);
-  }
-
   /* ---- type ------------------------------------------------------- */
 
-  /* Section and page titles. Tight, heavy, slightly condensed feel. */
+  /* Headings. 600, not 700, and much less negative tracking — the old
+     -0.03em at 48px was most of why the pages felt like they were
+     announcing something. */
   .display {
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    line-height: 1.03;
+    font-weight: 600;
+    letter-spacing: -0.012em;
+    line-height: 1.18;
   }
 
-  /* The small uppercase mono label that runs above most blocks. This is
-     the site's most recognisable tic; it is doing the job Key Club's gold
-     serif eyebrow does, in the opposite register. */
+  /* The small label above a block. Sentence case, normal tracking, no
+     mono — it reads as a caption now rather than a system readout. */
   .tag {
-    display: inline-block;
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    display: block;
+    font-size: 0.8125rem;
     font-weight: 500;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
     color: var(--ink-soft);
+    letter-spacing: 0;
+    text-transform: none;
   }
 
-  /* Anything countable. */
+  /* Kept mono, because digits that shift width as they tick are genuinely
+     harder to read — the clock, the six-digit code, hour totals. */
   .readout {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
   }
 
   /* ---- controls --------------------------------------------------- */
 
   .label {
     display: block;
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-size: 0.8125rem;
     font-weight: 500;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
     color: var(--ink-soft);
+    text-transform: none;
+    letter-spacing: 0;
     margin-bottom: 0.4rem;
   }
 
@@ -164,21 +166,23 @@ html.dark {
     width: 100%;
     background: var(--panel);
     border: 1px solid var(--rule);
-    border-radius: 2px;
+    border-radius: var(--radius);
     color: var(--ink);
-    padding: 0.6rem 0.75rem;
-    font-size: 0.9rem;
+    padding: 0.65rem 0.85rem;
+    font-size: 0.9375rem;
     font-family: inherit;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
 
   .field::placeholder {
     color: var(--ink-soft);
-    opacity: 0.7;
+    opacity: 0.75;
   }
 
   .field:focus {
     outline: none;
-    box-shadow: inset 0 -3px 0 0 var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
   }
 
   .btn {
@@ -186,70 +190,57 @@ html.dark {
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    border: 1px solid var(--rule);
-    border-radius: 2px;
-    padding: 0.6rem 1.1rem;
-    font-size: 0.875rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    /* Comfortably past the 44px touch target at default size. */
+    padding: 0.65rem 1.15rem;
+    min-height: 2.75rem;
+    font-size: 0.9375rem;
+    font-weight: 500;
     cursor: pointer;
-    transition:
-      translate 0.08s ease,
-      background 0.12s ease,
-      color 0.12s ease;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   }
 
   .btn:disabled {
-    opacity: 0.4;
+    opacity: 0.45;
     cursor: not-allowed;
   }
 
-  /* Solid ink, flipping to accent on hover — the inverse of the usual
-     "accent fills, then darkens" move. */
   .btn-primary {
-    background: var(--ink);
-    color: var(--paper);
-  }
-  .btn-primary:hover:not(:disabled) {
     background: var(--accent);
     color: var(--on-accent);
-    border-color: var(--rule);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-ink);
   }
 
+  /* Reserved for finishing something — clocking out, mainly. */
   .btn-accent {
-    background: var(--accent);
+    background: var(--sage);
     color: var(--on-accent);
   }
   .btn-accent:hover:not(:disabled) {
-    background: var(--ink);
-    color: var(--paper);
+    filter: brightness(0.94);
   }
 
   .btn-ghost {
     background: transparent;
+    border-color: var(--rule);
     color: var(--ink);
   }
   .btn-ghost:hover:not(:disabled) {
-    background: var(--ink);
-    color: var(--paper);
+    background: var(--rule-soft);
+    border-color: var(--ink-soft);
   }
 
   .btn-danger {
     background: transparent;
-    color: #b3261e;
-    border-color: #b3261e;
+    border-color: var(--rule);
+    color: var(--danger);
   }
   .btn-danger:hover:not(:disabled) {
-    background: #b3261e;
-    color: #fff;
-  }
-  html.dark .btn-danger {
-    color: #ff8a80;
-    border-color: #ff8a80;
-  }
-  html.dark .btn-danger:hover:not(:disabled) {
-    background: #ff8a80;
-    color: #111110;
+    background: var(--danger-soft);
+    border-color: var(--danger);
   }
 
   /* ---- bits ------------------------------------------------------- */
@@ -257,32 +248,64 @@ html.dark {
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.3rem;
     border: 1px solid var(--rule);
-    border-radius: 2px;
-    padding: 0.1rem 0.45rem;
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    border-radius: 999px;
+    padding: 0.15rem 0.6rem;
+    font-size: 0.75rem;
     font-weight: 500;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  .chip-accent {
-    background: var(--accent);
-    color: var(--on-accent);
-    border-color: var(--rule);
-  }
-
-  .chip-quiet {
-    border-color: var(--rule-soft);
+    letter-spacing: 0;
+    text-transform: none;
     color: var(--ink-soft);
   }
 
-  /* A highlighter stripe behind a word, used sparingly for emphasis. */
+  .chip-accent {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    border-color: transparent;
+  }
+
+  .chip-quiet {
+    background: var(--rule-soft);
+    border-color: transparent;
+    color: var(--ink-soft);
+  }
+
+  /* A soft wash behind a word, not a highlighter slab. */
   .mark {
-    background: linear-gradient(to top, var(--accent) 0 42%, transparent 42%);
-    padding-inline: 0.15em;
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    border-radius: 4px;
+    padding: 0.05em 0.25em;
+  }
+
+  /* Segmented controls (filters, admin tabs, the theme switch). */
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--panel);
+    padding: 0.2rem;
+    gap: 0.15rem;
+  }
+
+  .seg-btn {
+    border-radius: calc(var(--radius) - 0.2rem);
+    padding: 0.4rem 0.9rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--ink-soft);
+    white-space: nowrap;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .seg-btn:hover {
+    color: var(--ink);
+  }
+
+  .seg-btn-on {
+    background: var(--accent-soft);
+    color: var(--accent-ink);
   }
 
   /* ---- post bodies ------------------------------------------------ */
@@ -297,69 +320,68 @@ html.dark {
   .prose-mc h1,
   .prose-mc h2,
   .prose-mc h3 {
-    font-weight: 700;
-    letter-spacing: -0.025em;
+    font-weight: 600;
+    letter-spacing: -0.012em;
     margin-top: 2rem;
   }
-  .prose-mc h1 { font-size: 1.5rem; }
-  .prose-mc h2 { font-size: 1.25rem; }
+  .prose-mc h1 { font-size: 1.4rem; }
+  .prose-mc h2 { font-size: 1.2rem; }
   .prose-mc h3 { font-size: 1.05rem; }
   .prose-mc a {
-    color: var(--ink);
-    box-shadow: inset 0 -0.4em 0 var(--accent);
-    text-decoration: none;
+    color: var(--accent-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
   }
-  .prose-mc ul { list-style: square; padding-left: 1.25rem; }
+  .prose-mc ul { list-style: disc; padding-left: 1.35rem; }
   .prose-mc ol { list-style: decimal; padding-left: 1.35rem; }
   .prose-mc li + li { margin-top: 0.3rem; }
   .prose-mc blockquote {
-    border-left: 4px solid var(--accent);
+    border-left: 3px solid var(--accent-soft);
     padding-left: 1rem;
     color: var(--ink-soft);
   }
   .prose-mc code {
     font-family: var(--font-mono);
     background: var(--paper);
-    border: 1px solid var(--rule-soft);
-    border-radius: 2px;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
     padding: 0.05rem 0.3rem;
     font-size: 0.85em;
   }
   .prose-mc pre {
-    background: var(--color-ink-900);
-    color: var(--color-ink-50);
+    background: var(--ink);
+    color: var(--paper);
     padding: 1rem;
-    border-radius: 2px;
+    border-radius: var(--radius);
     overflow-x: auto;
     font-family: var(--font-mono);
   }
   .prose-mc pre code { background: none; border: none; padding: 0; }
-  .prose-mc img { max-width: 100%; border: 1px solid var(--rule); border-radius: 2px; }
+  .prose-mc img { max-width: 100%; border-radius: var(--radius); }
   .prose-mc hr { border-top: 1px solid var(--rule); }
   .prose-mc table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
   .prose-mc th,
-  .prose-mc td { border: 1px solid var(--rule-soft); padding: 0.5rem 0.7rem; text-align: left; }
+  .prose-mc td { border: 1px solid var(--rule); padding: 0.5rem 0.7rem; text-align: left; }
 }
 
-/* Entrances slide from the left, matching the left-rail geometry, rather
-   than rising like Key Club's cards. */
-@keyframes slide-in {
-  from { opacity: 0; translate: -10px 0; }
-  to   { opacity: 1; translate: 0 0; }
+/* A gentle fade up, rather than the old slide in from the left. */
+@keyframes enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
 }
 
 .enter {
-  animation: slide-in 0.28s ease both;
+  animation: enter 0.3s ease both;
 }
 
-/* The clock's live pulse. */
 @keyframes live {
   0%, 100% { opacity: 1; }
-  50%      { opacity: 0.25; }
+  50%      { opacity: 0.35; }
 }
 
 .live-dot {
-  animation: live 1.6s ease-in-out infinite;
+  animation: live 2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

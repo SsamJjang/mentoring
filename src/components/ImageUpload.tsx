@@ -65,7 +65,7 @@ export default function ImageUpload({
         <img
           src={value}
           alt=""
-          className="mb-3 max-h-40 w-full rounded-sm border border-[var(--rule)] object-cover"
+          className="mb-3 max-h-40 w-full rounded-lg border border-[var(--rule)] object-cover"
         />
       )}
 

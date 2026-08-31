@@ -15,10 +15,9 @@ const SETTINGS_FALLBACK: ClubSettings = {
   club_name: 'Mentoring Club',
   school_year: '',
   timezone: 'Asia/Seoul',
-  hours_goal: 30,
   round_minutes: 30,
   grace_minutes: 10,
-  max_session_minutes: 300,
+  cutoff_time: '19:00:00',
   absence_notice_hours: 12,
   site_url: null,
 }

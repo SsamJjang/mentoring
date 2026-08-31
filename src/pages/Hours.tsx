@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import type { Session } from '../lib/types'
-import { formatClock, formatDay, hoursLabel, minutesLabel } from '../lib/format'
+import { formatClock, formatDay, formatTimeOfDay, hoursLabel, minutesLabel } from '../lib/format'
 import { Empty, Notice, PageHead, Readout, Spinner } from '../components/ui'
 
 /**
@@ -49,10 +49,7 @@ export default function Hours() {
 
   if (loading) return <Spinner />
 
-  const goal = Number(settings.hours_goal)
-  const pct = goal > 0 ? Math.min(100, Math.round((total / goal) * 100)) : 0
-  const remaining = Math.max(0, goal - total)
-  const flagged = sessions.filter((s) => s.auto_closed)
+  const voided = sessions.filter((s) => s.voided)
 
   return (
     <div className="enter">
@@ -62,49 +59,18 @@ export default function Hours() {
         subtitle="Every session the clock recorded for you. Credit is rounded up to the nearest half hour, so it is usually a little more than the raw time."
       />
 
-      {/* A horizontal bar with the goal marked on it, not a rounded pill. */}
-      <section className="panel mb-8 p-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <p className="readout text-5xl font-bold">
-            {total.toFixed(1)}
-            <span className="ml-2 text-lg font-medium muted">/ {goal} hrs</span>
-          </p>
-          <p className="readout text-sm muted">{pct}%</p>
-        </div>
-
-        <div
-          className="mt-4 h-3 border border-[var(--rule)] bg-[var(--paper)]"
-          role="progressbar"
-          aria-valuenow={pct}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <div
-            className="h-full bg-[var(--accent)]"
-            style={{ width: `${Math.max(pct, 1)}%` }}
-          />
-        </div>
-
-        <p className="mt-3 text-sm muted">
-          {remaining === 0
-            ? `You’ve passed the ${goal}-hour goal. Thanks for showing up.`
-            : `${remaining.toFixed(1)} hour${remaining === 1 ? '' : 's'} to go.`}
-        </p>
-      </section>
-
-      <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-8 grid grid-cols-3 gap-3">
+        <Readout value={total.toFixed(1)} label="Hours credited" />
         <Readout value={sessions.length} label="Sessions" />
         <Readout value={minutesLabel(rawMinutes) || '0 min'} label="Time in room" />
-        <Readout value={total.toFixed(1)} label="Credited" accent />
-        <Readout value={goal} label="Goal" />
       </div>
 
-      {flagged.length > 0 && (
+      {voided.length > 0 && (
         <div className="mb-6">
           <Notice tone="error">
-            {flagged.length} session{flagged.length === 1 ? ' was' : 's were'} capped at{' '}
-            {Math.round(settings.max_session_minutes / 60)} hours because the clock-out was missed.
-            Tell an officer if the real time was different — they can correct it.
+            {voided.length} session{voided.length === 1 ? ' is' : 's are'} worth nothing because the
+            clock-out was missed before {formatTimeOfDay(settings.cutoff_time)}. Tell an officer if
+            you really were there — they can correct it.
           </Notice>
         </div>
       )}
@@ -136,7 +102,7 @@ export default function Hours() {
                   </td>
                   <td className="readout whitespace-nowrap px-4 py-3 muted">
                     {formatClock(s.clock_out_at)}
-                    {s.auto_closed && <span className="chip chip-quiet ml-2">capped</span>}
+                    {s.voided && <span className="chip chip-quiet ml-2">not counted</span>}
                   </td>
                   <td className="readout whitespace-nowrap px-4 py-3 muted">
                     {minutesLabel(s.raw_minutes)}

@@ -17,7 +17,7 @@ export default function CodeTab() {
   const [code, setCode] = useState<DailyCode | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<'in' | 'out' | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -31,27 +31,30 @@ export default function CodeTab() {
     void load()
   }, [load])
 
-  async function rotate() {
+  async function rotate(which: 'in' | 'out' | 'both') {
+    const what =
+      which === 'both' ? 'both codes' : which === 'in' ? 'the sign-in code' : 'the sign-out code'
     const ok = window.confirm(
-      'Issue a new code for today?\n\n' +
-        'Anyone who already wrote down the old one will be turned away until ' +
-        'the sticky note is replaced. Sessions already running are unaffected.',
+      `Issue a new value for ${what}?\n\n` +
+        'Anyone who already wrote down the old one will be turned away until the note ' +
+        'is replaced. Sessions already running keep running — but whoever is on the ' +
+        'clock will need the new sign-out code to finish.',
     )
     if (!ok) return
 
     setBusy(true)
     setError(null)
-    const { data, error } = await supabase.rpc('rotate_code')
+    const { data, error } = await supabase.rpc('rotate_code', { p_which: which })
     if (error) setError(rpcMessage(error))
     else setCode(((data as DailyCode[] | null) ?? [])[0] ?? null)
     setBusy(false)
   }
 
-  async function copy() {
+  async function copy(which: 'in' | 'out') {
     if (!code) return
-    await navigator.clipboard?.writeText(code.code.trim())
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    await navigator.clipboard?.writeText((which === 'in' ? code.in_code : code.out_code).trim())
+    setCopied(which)
+    setTimeout(() => setCopied(null), 2000)
   }
 
   // The QR on the wall encodes THIS, and never has to be reprinted — only
@@ -62,28 +65,62 @@ export default function CodeTab() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
-      <div className="panel-offset">
-        <div className="panel p-8 text-center">
-          <p className="tag">Code for {formatDate(code?.on_date)}</p>
+      <div className="space-y-4">
+        {/* Two codes, shown side by side so an officer copies the right one
+            onto the right note. They are generated independently — knowing
+            one tells you nothing about the other. */}
+        {([
+          {
+            key: 'in' as const,
+            label: 'Sign-in code',
+            value: code?.in_code,
+            hint: 'Goes on the note by the door, under the QR poster.',
+          },
+          {
+            key: 'out' as const,
+            label: 'Sign-out code',
+            value: code?.out_code,
+            hint: 'Goes on a second note at the desk. This is what stops a mentor clocking out from home.',
+          },
+        ]).map((c) => (
+          <div key={c.key} className="panel p-6 text-center">
+            <p className="tag">{c.label}</p>
 
-          <p className="readout mt-4 text-6xl font-bold tracking-[0.15em] sm:text-7xl">
-            {code ? code.code.trim() : '——————'}
-          </p>
+            <p className="readout mt-3 text-4xl font-semibold tracking-[0.12em]">
+              {c.value ? c.value.trim() : '——————'}
+            </p>
 
-          <p className="mt-4 text-sm muted">
-            Issued {code ? formatClock(code.created_at) : '—'}. It stops working at midnight
-            ({settings.timezone}) and a new one appears here on its own.
-          </p>
+            <p className="mt-3 text-sm muted">{c.hint}</p>
 
-          <div className="mt-6 flex flex-wrap justify-center gap-2">
-            <button type="button" className="btn btn-primary" onClick={() => void copy()}>
-              {copied ? 'Copied' : 'Copy'}
-            </button>
-            <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void rotate()}>
-              {busy ? 'Issuing…' : 'Issue a new one'}
-            </button>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <button type="button" className="btn btn-ghost" onClick={() => void copy(c.key)}>
+                {copied === c.key ? 'Copied' : 'Copy'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                disabled={busy}
+                onClick={() => void rotate(c.key)}
+              >
+                Reissue
+              </button>
+            </div>
           </div>
-        </div>
+        ))}
+
+        <p className="text-sm muted">
+          Issued {code ? formatClock(code.created_at) : '—'} for {formatDate(code?.on_date)}. Both
+          stop working at midnight ({settings.timezone}) and a fresh pair appears here on its own.
+        </p>
+
+        <button
+          type="button"
+          className="btn btn-ghost w-full"
+          disabled={busy}
+          onClick={() => void rotate('both')}
+        >
+          {busy ? 'Issuing…' : 'Reissue both'}
+        </button>
       </div>
 
       <div className="space-y-4">
@@ -99,18 +136,23 @@ export default function CodeTab() {
             {clockUrl}
           </code>
           <p className="mt-3 text-sm muted">
-            Underneath it, stick a note with the six digits above. That note is the only part
-            anyone has to replace each morning.
+            Underneath it go <strong>two</strong> notes: the sign-in code by the door, and the
+            sign-out code at the desk. Those two notes are the only part anyone has to replace each
+            morning.
           </p>
         </div>
 
         <div className="panel p-6">
-          <p className="tag">Why a code at all</p>
+          <p className="tag">Why two codes</p>
           <p className="mt-3 text-sm muted">
-            A QR code alone proves nothing — it can be photographed and scanned from home. The code
-            is written on paper inside the room, so having it is evidence of being in the room. It
-            is checked inside the database, so it is never sent to a mentor’s browser and cannot be
-            read out of the network tab.
+            A QR code alone proves nothing — it can be photographed and scanned from home. A code on
+            paper inside the room is evidence of being in the room. But one code would only prove
+            it once: read it in the morning and you could clock out from anywhere that evening. A
+            separate sign-out code means being at the desk to finish as well as to start.
+          </p>
+          <p className="mt-3 text-sm muted">
+            Both are checked inside the database, so neither is ever sent to a mentor’s browser or
+            readable from the network tab.
           </p>
         </div>
 

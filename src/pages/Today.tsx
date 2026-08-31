@@ -61,13 +61,11 @@ export default function Today() {
   const onDeskToday = shiftsOn(shifts, today)
   const next = profile ? nextShiftFor(shifts, profile.id, absences) : null
   const total = Number(mine?.total_hours ?? 0)
-  const goal = Number(settings.hours_goal)
-  const pct = goal > 0 ? Math.min(100, Math.round((total / goal) * 100)) : 0
 
   return (
     <div className="enter space-y-12">
       {/* Greeting — left-aligned, mono date above a heavy title. */}
-      <header className="border-b-2 border-[var(--rule)] pb-6">
+      <header className="border-b border-[var(--rule)] pb-6">
         <p className="tag">
           {today.toLocaleDateString(undefined, {
             weekday: 'long',
@@ -75,7 +73,7 @@ export default function Today() {
             day: 'numeric',
           })}
         </p>
-        <h1 className="display mt-2 text-4xl sm:text-5xl">
+        <h1 className="display mt-1.5 text-2xl sm:text-3xl">
           {profile?.full_name.split(' ')[0] ?? 'Hello'}.
         </h1>
       </header>
@@ -100,16 +98,15 @@ export default function Today() {
                 {settings.round_minutes}-minute blocks, rounded up.
               </p>
             </div>
-            <Link to="/clock" className="btn btn-accent px-6 py-3 text-base">
+            <Link to="/clock" className="btn btn-primary px-6 py-3 text-base">
               Clock in
             </Link>
           </div>
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Readout value={total.toFixed(1)} label="Your hours" accent />
-        <Readout value={`${pct}%`} label={`Of ${goal} goal`} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Readout value={total.toFixed(1)} label="Your hours" />
         <Readout value={mine?.session_count ?? 0} label="Sessions" />
       </div>
 
@@ -124,9 +121,9 @@ export default function Today() {
       >
         {next ? (
           <div className="panel flex flex-wrap items-center gap-4 p-5">
-            <div className="readout border border-[var(--rule)] bg-[var(--accent)] px-4 py-3 text-center text-[var(--on-accent)]">
+            <div className="readout rounded-lg bg-[var(--accent-soft)] px-4 py-3 text-center text-[var(--accent-ink)]">
               <div className="text-xs font-medium">{WEEKDAY_SHORT[next.date.getDay()]}</div>
-              <div className="text-2xl font-bold">{next.date.getDate()}</div>
+              <div className="text-2xl font-semibold">{next.date.getDate()}</div>
             </div>
             <div className="min-w-0 flex-1">
               <p className="display text-lg">

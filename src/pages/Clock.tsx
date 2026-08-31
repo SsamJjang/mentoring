@@ -3,19 +3,44 @@ import { Link } from 'react-router-dom'
 import { supabase, rpcCode, rpcMessage } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import type { Session } from '../lib/types'
-import { elapsedLabel, formatClock, hoursLabel, minutesLabel } from '../lib/format'
+import {
+  dateOf,
+  elapsedLabel,
+  formatClock,
+  formatTimeOfDay,
+  hoursLabel,
+  minutesLabel,
+} from '../lib/format'
 import { Notice, PageHead, Spinner } from '../components/ui'
 
 /**
  * The QR code on the learning-center wall points here (#/clock).
  *
- * The mentor never types a time. They type the day's code to clock in, and
- * tap once to clock out; the server stamps both instants. Everything on this
- * page that looks like a clock is a projection of server time, never the
- * device's own — see `offset` below.
+ * The mentor never types a time. They type the day's sign-IN code to start
+ * and the day's sign-OUT code to finish; the server stamps both instants.
+ * Two codes rather than one because a single code, once read, works from
+ * anywhere for the rest of the day — the second note is what makes leaving
+ * prove presence too.
+ *
+ * Everything here that looks like a clock is a projection of SERVER time,
+ * never the device's own — see `offset`.
  */
 
 const CODE_LENGTH = 6
+
+/**
+ * The local instant a service date's cutoff falls at.
+ *
+ * Read in the device's timezone, which is the club's whenever someone is
+ * standing in the room. Advisory either way: the server re-decides with
+ * `cutoff_at()` in the club's own zone, and that is what counts.
+ */
+function cutoffFor(onDate: string, cutoffTime: string) {
+  const [h, m] = cutoffTime.split(':')
+  const d = dateOf(onDate)
+  d.setHours(Number(h), Number(m), 0, 0)
+  return d
+}
 
 /** Six single-character boxes that behave like one field. */
 function CodeInput({
@@ -23,23 +48,24 @@ function CodeInput({
   onChange,
   onComplete,
   disabled,
+  label,
 }: {
   value: string
   onChange: (next: string) => void
   onComplete: () => void
   disabled?: boolean
+  label: string
 }) {
   const refs = useRef<(HTMLInputElement | null)[]>([])
 
   function setDigit(index: number, digit: string) {
     const next = value.padEnd(CODE_LENGTH, ' ').split('')
     next[index] = digit || ' '
-    const joined = next.join('').replace(/\s+$/, '')
-    onChange(joined.replace(/\s/g, ''))
+    onChange(next.join('').replace(/\s+$/, '').replace(/\s/g, ''))
   }
 
   return (
-    <div className="flex gap-2" role="group" aria-label="Today’s six-digit code">
+    <div className="flex gap-2" role="group" aria-label={label}>
       {Array.from({ length: CODE_LENGTH }, (_, i) => (
         <input
           key={i}
@@ -51,6 +77,9 @@ function CodeInput({
           inputMode="numeric"
           autoComplete="one-time-code"
           maxLength={1}
+          // The QR drops a mentor straight here on a phone, so the numeric
+          // keypad should already be open when the page settles.
+          autoFocus={i === 0}
           aria-label={`Digit ${i + 1}`}
           onChange={(e) => {
             // A paste lands entirely in one box; spread it across the rest.
@@ -70,7 +99,7 @@ function CodeInput({
             if (e.key === 'ArrowLeft' && i > 0) refs.current[i - 1]?.focus()
             if (e.key === 'ArrowRight' && i < CODE_LENGTH - 1) refs.current[i + 1]?.focus()
           }}
-          className="readout h-16 w-full min-w-0 border-2 border-[var(--rule)] bg-[var(--panel)] text-center text-2xl font-bold focus:bg-[var(--accent)] focus:text-[var(--on-accent)] focus:outline-none disabled:opacity-40"
+          className="readout h-16 w-full min-w-0 rounded-lg border border-[var(--rule)] bg-[var(--panel)] text-center text-2xl font-semibold transition focus:border-[var(--accent)] focus:bg-[var(--accent-soft)] focus:text-[var(--accent-ink)] focus:outline-none disabled:opacity-40"
         />
       ))}
     </div>
@@ -95,8 +124,7 @@ export default function Clock() {
       supabase.rpc('my_open_session'),
       supabase.rpc('server_now'),
     ])
-    const rows = (openRes.data as Session[] | null) ?? []
-    setOpen(rows[0] ?? null)
+    setOpen(((openRes.data as Session[] | null) ?? [])[0] ?? null)
     if (nowRes.data) setOffset(new Date(nowRes.data as string).getTime() - Date.now())
     setLoading(false)
   }, [])
@@ -105,27 +133,34 @@ export default function Clock() {
     void load()
   }, [load])
 
-  // One interval drives the running readout. It only re-renders while a
-  // session is actually open.
+  // One interval drives the running readout, and only while a session is open.
   useEffect(() => {
     if (!open) return
     const id = setInterval(() => tick((n) => n + 1), 1000)
     return () => clearInterval(id)
   }, [open])
 
-  const elapsedMs = open ? Date.now() + offset - new Date(open.clock_in_at).getTime() : 0
+  const serverNow = Date.now() + offset
+  const elapsedMs = open ? serverNow - new Date(open.clock_in_at).getTime() : 0
   const elapsedMinutes = Math.floor(elapsedMs / 60000)
 
+  const cutoffLabel = formatTimeOfDay(settings.cutoff_time)
+  const cutoff = useMemo(
+    () => cutoffFor(open?.on_date ?? new Date().toISOString().slice(0, 10), settings.cutoff_time),
+    [open?.on_date, settings.cutoff_time],
+  )
+  const pastCutoff = serverNow > cutoff.getTime()
+
   /**
-   * What clocking out right now would credit. Mirrors round_generous() in
-   * the schema — shown so nobody is surprised by the number, and so a mentor
-   * can see that staying five more minutes is not worth it.
+   * What clocking out right now would credit. Mirrors round_generous() and
+   * the cutoff rule in the schema, so the number on screen is the number the
+   * server will write — and so a mentor can see the deadline coming.
    */
   const projected = useMemo(() => {
-    const billed = Math.min(elapsedMinutes, settings.max_session_minutes)
-    if (billed < settings.grace_minutes) return 0
-    return (Math.ceil(billed / settings.round_minutes) * settings.round_minutes) / 60
-  }, [elapsedMinutes, settings])
+    if (pastCutoff) return 0
+    if (elapsedMinutes < settings.grace_minutes) return 0
+    return (Math.ceil(elapsedMinutes / settings.round_minutes) * settings.round_minutes) / 60
+  }, [elapsedMinutes, settings, pastCutoff])
 
   async function clockIn() {
     setBusy(true)
@@ -150,10 +185,14 @@ export default function Clock() {
     setBusy(true)
     setError(null)
 
-    const { data, error } = await supabase.rpc('clock_out', { p_note: note || null })
+    const { data, error } = await supabase.rpc('clock_out', {
+      p_code: code,
+      p_note: note || null,
+    })
 
     if (error) {
       setError(rpcMessage(error))
+      if (rpcCode(error) === 'bad_code') setCode('')
     } else if (data == null) {
       // A null row means the session was under the grace window: the server
       // deleted it rather than credit it. Not an error, just nothing logged.
@@ -161,10 +200,12 @@ export default function Clock() {
         `That was under ${settings.grace_minutes} minutes, so nothing was logged. Clock in again when you actually start.`,
       )
       setOpen(null)
+      setCode('')
       setNote('')
     } else {
       setDone(data as Session)
       setOpen(null)
+      setCode('')
       setNote('')
     }
     setBusy(false)
@@ -179,8 +220,8 @@ export default function Clock() {
         title={open ? 'You’re on the clock' : 'Clock in'}
         subtitle={
           open
-            ? 'Tap out when you leave. If you forget, the session is capped and an officer can fix it.'
-            : `Type the six digits on the sticky note by the door. Time is measured for you — you never type an hour.`
+            ? `Tap out with the sign-out code before ${cutoffLabel}. After that the session doesn’t count.`
+            : 'Type the six digits on the sign-in note by the door. Time is measured for you — you never type an hour.'
         }
       />
 
@@ -192,38 +233,55 @@ export default function Clock() {
 
       {done && (
         <div className="mb-6">
-          <Notice tone="success">
-            <strong>{hoursLabel(done.hours)} logged.</strong> You were in for{' '}
-            {minutesLabel(done.raw_minutes)}, rounded up to the nearest{' '}
-            {settings.round_minutes} minutes.{' '}
-            <Link to="/hours" className="underline">
-              See your hours
-            </Link>
-            .
+          <Notice tone={done.voided ? 'error' : 'success'}>
+            {done.voided ? (
+              <>
+                <strong>Nothing was logged.</strong> That session was still open at {cutoffLabel},
+                so it doesn’t count. Tell an officer if you really were here — they can correct it.
+              </>
+            ) : (
+              <>
+                <strong>{hoursLabel(done.hours)} logged.</strong> You were in for{' '}
+                {minutesLabel(done.raw_minutes)}, rounded up to the nearest{' '}
+                {settings.round_minutes} minutes.{' '}
+                <Link to="/hours" className="underline">
+                  See your hours
+                </Link>
+                .
+              </>
+            )}
           </Notice>
         </div>
       )}
 
       {open ? (
         /* ---- clocked in ------------------------------------------- */
-        <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+        <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
           <div className="panel-offset">
             <div className="panel p-8">
               <div className="flex items-center gap-2">
-                <span className="live-dot size-2.5 bg-[var(--accent)]" aria-hidden />
+                <span className="live-dot size-2.5 rounded-full bg-[var(--sage)]" aria-hidden />
                 <span className="tag">Running since {formatClock(open.clock_in_at)}</span>
               </div>
 
-              <p className="readout mt-4 text-6xl font-bold sm:text-7xl">
+              <p className="readout mt-4 text-4xl font-semibold sm:text-5xl">
                 {elapsedLabel(elapsedMs)}
               </p>
 
-              <p className="mt-4 text-sm muted">
-                Clock out now and you’d be credited{' '}
-                <span className="mark font-semibold">{projected.toFixed(1)} hrs</span>.
-              </p>
+              {pastCutoff ? (
+                <p className="mt-4 text-sm">
+                  It’s past {cutoffLabel}, so this session{' '}
+                  <span className="mark font-medium">will not count</span>. Clock out anyway so the
+                  desk is clear, then ask an officer to correct it.
+                </p>
+              ) : (
+                <p className="mt-4 text-sm muted">
+                  Clock out now and you’d be credited{' '}
+                  <span className="mark font-medium">{projected.toFixed(1)} hrs</span>.
+                </p>
+              )}
 
-              {elapsedMinutes < settings.grace_minutes && (
+              {!pastCutoff && elapsedMinutes < settings.grace_minutes && (
                 <p className="mt-2 text-sm muted">
                   Sessions under {settings.grace_minutes} minutes don’t log anything — that’s the
                   mis-tap guard.
@@ -232,14 +290,35 @@ export default function Clock() {
             </div>
           </div>
 
-          <div className="panel space-y-4 p-6">
+          <form
+            className="panel space-y-4 p-6"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void clockOut()
+            }}
+          >
+            <div>
+              <span className="label">Sign-out code</span>
+              <CodeInput
+                value={code}
+                onChange={setCode}
+                onComplete={() => void clockOut()}
+                disabled={busy}
+                label="Today’s sign-out code"
+              />
+              <p className="mt-2 text-xs muted">
+                A different six digits from the one you came in with — it’s on the second note at
+                the desk.
+              </p>
+            </div>
+
             <div>
               <label className="label" htmlFor="note">
                 What you worked on (optional)
               </label>
               <textarea
                 id="note"
-                rows={4}
+                rows={3}
                 className="field resize-y"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
@@ -248,23 +327,17 @@ export default function Clock() {
             </div>
 
             <button
-              type="button"
-              onClick={() => void clockOut()}
-              disabled={busy}
+              type="submit"
+              disabled={busy || code.length < CODE_LENGTH}
               className="btn btn-accent w-full py-3 text-base"
             >
               {busy ? 'Clocking out…' : 'Clock out'}
             </button>
-
-            <p className="text-xs muted">
-              Anything over {Math.round(settings.max_session_minutes / 60)} hours is capped and
-              flagged for an officer, so a forgotten clock-out never becomes a full night.
-            </p>
-          </div>
+          </form>
         </div>
       ) : (
         /* ---- clocked out ------------------------------------------ */
-        <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+        <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
           <div className="panel-offset">
             <form
               className="panel p-8"
@@ -273,15 +346,14 @@ export default function Clock() {
                 void clockIn()
               }}
             >
-              <p className="tag">Today’s code</p>
-              <div className="mt-3">
-                <CodeInput
-                  value={code}
-                  onChange={setCode}
-                  onComplete={() => void clockIn()}
-                  disabled={busy}
-                />
-              </div>
+              <span className="label">Sign-in code</span>
+              <CodeInput
+                value={code}
+                onChange={setCode}
+                onComplete={() => void clockIn()}
+                disabled={busy}
+                label="Today’s sign-in code"
+              />
 
               <button
                 type="submit"
@@ -292,32 +364,31 @@ export default function Clock() {
               </button>
 
               <p className="mt-4 text-xs muted">
-                Signed in as {profile?.email}. The code is on the wall by the QR poster and changes
-                every day at midnight.
+                Signed in as {profile?.email}. Both codes change every day at midnight.
               </p>
             </form>
           </div>
 
           <div className="panel p-6">
-            <p className="tag">How the maths works</p>
+            <p className="tag">How it works</p>
             <ul className="mt-3 space-y-3 text-sm">
               <li className="flex gap-3">
-                <span className="readout shrink-0 font-semibold">1</span>
+                <span className="readout shrink-0 muted">1</span>
                 <span>
-                  The clock starts when you tap <strong>Clock in</strong> and stops when you tap{' '}
-                  <strong>Clock out</strong>. Neither time is typed by anyone.
+                  The sign-in code starts your clock. A different sign-out code stops it — so you
+                  have to be at the desk at both ends.
                 </span>
               </li>
               <li className="flex gap-3">
-                <span className="readout shrink-0 font-semibold">2</span>
+                <span className="readout shrink-0 muted">2</span>
                 <span>
                   Time is credited in {settings.round_minutes}-minute blocks, always{' '}
-                  <span className="mark font-semibold">rounded up</span>. Being a few minutes early
-                  or late costs you nothing.
+                  <span className="mark font-medium">rounded up</span>. A few minutes early or late
+                  costs you nothing.
                 </span>
               </li>
               <li className="flex gap-3">
-                <span className="readout shrink-0 font-semibold">3</span>
+                <span className="readout shrink-0 muted">3</span>
                 <span>
                   So {settings.round_minutes + 5} minutes counts as a full hour, and{' '}
                   {settings.round_minutes - 5} minutes counts as{' '}
@@ -325,10 +396,10 @@ export default function Clock() {
                 </span>
               </li>
               <li className="flex gap-3">
-                <span className="readout shrink-0 font-semibold">4</span>
+                <span className="readout shrink-0 muted">4</span>
                 <span>
-                  Under {settings.grace_minutes} minutes logs nothing, so a stray tap doesn’t
-                  become an hour.
+                  <strong>Clock out before {cutoffLabel}.</strong> A session still open then is
+                  worth nothing at all — it isn’t capped, it’s cancelled.
                 </span>
               </li>
             </ul>

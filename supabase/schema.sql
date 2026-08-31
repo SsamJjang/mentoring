@@ -21,7 +21,7 @@ create extension if not exists pgcrypto;
 create table if not exists public.mentors (
   email            citext primary key,
   full_name        text    not null,
-  grade            smallint check (grade between 9 and 12),
+  grade            smallint check (grade between 8 and 12),
   graduation_year  smallint check (graduation_year between 2000 and 2100),
   phone            text,
   role             text    not null default 'mentor'
@@ -66,14 +66,15 @@ create table if not exists public.club_settings (
   -- Every "today" in this schema is a day in THIS zone, not UTC. It is what
   -- makes the daily code roll over at local midnight.
   timezone             text    not null default 'Asia/Seoul',
-  hours_goal           numeric not null default 30 check (hours_goal > 0),
   -- Sessions round UP to a whole unit of this many minutes. Generous on
   -- purpose: 35 minutes in the room is credited as a full hour.
   round_minutes        integer not null default 30 check (round_minutes between 5 and 120),
   -- Under this many minutes is treated as a mis-tap and logs nothing.
   grace_minutes        integer not null default 10 check (grace_minutes >= 0),
-  -- A forgotten clock-out is capped here rather than running all night.
-  max_session_minutes  integer not null default 300 check (max_session_minutes > 0),
+  -- A session not closed by this local time counts for nothing. Replaces
+  -- an older "cap the hours" rule: forgetting has to cost the hour, or
+  -- people keep forgetting.
+  cutoff_time          time    not null default '19:00',
   -- How far ahead a mentor must call out of a shift.
   absence_notice_hours integer not null default 12 check (absence_notice_hours >= 0),
   site_url             text
@@ -242,7 +243,12 @@ create index if not exists absences_date_idx on public.absences (on_date);
 -- ---------------------------------------------------------------------
 create table if not exists public.daily_codes (
   on_date    date primary key,
-  code       char(6) not null,
+  -- Two independent codes. One was not enough: a mentor who reads the note
+  -- once knows it all day, so they could clock in, leave, and clock out
+  -- from anywhere. A separate sign-out code means being at the desk to
+  -- finish as well as to start.
+  in_code    char(6) not null,
+  out_code   char(6) not null,
   created_at timestamptz not null default now(),
   created_by uuid references public.profiles(id) on delete set null
 );
@@ -266,12 +272,12 @@ declare
   d date := public.club_today();
 begin
   if not public.is_officer() then
-    raise exception 'officers_only: only officers can see the daily code'
+    raise exception 'officers_only: only officers can see the daily codes'
       using errcode = '42501';
   end if;
 
-  insert into public.daily_codes (on_date, code, created_by)
-  values (d, public.new_code(), auth.uid())
+  insert into public.daily_codes (on_date, in_code, out_code, created_by)
+  values (d, public.new_code(), public.new_code(), auth.uid())
   on conflict (on_date) do nothing;
 
   return query select * from public.daily_codes where on_date = d;
@@ -279,21 +285,31 @@ end;
 $fn$;
 
 -- Burn today's code and issue a new one — for when the sticky note walks off.
-create or replace function public.rotate_code()
+create or replace function public.rotate_code(p_which text default 'both')
 returns setof public.daily_codes
 language plpgsql security definer set search_path = public as $fn$
 declare
   d date := public.club_today();
 begin
   if not public.is_officer() then
-    raise exception 'officers_only: only officers can rotate the daily code'
+    raise exception 'officers_only: only officers can rotate the daily codes'
       using errcode = '42501';
   end if;
 
-  insert into public.daily_codes (on_date, code, created_by)
-  values (d, public.new_code(), auth.uid())
+  if p_which not in ('in', 'out', 'both') then
+    raise exception 'bad_argument: rotate which code - in, out, or both'
+      using errcode = '22023';
+  end if;
+
+  insert into public.daily_codes (on_date, in_code, out_code, created_by)
+  values (d, public.new_code(), public.new_code(), auth.uid())
   on conflict (on_date) do update
-    set code = public.new_code(), created_at = now(), created_by = auth.uid();
+    set in_code    = case when p_which in ('in', 'both')
+                          then public.new_code() else public.daily_codes.in_code end,
+        out_code   = case when p_which in ('out', 'both')
+                          then public.new_code() else public.daily_codes.out_code end,
+        created_at = now(),
+        created_by = auth.uid();
 
   return query select * from public.daily_codes where on_date = d;
 end;
@@ -316,8 +332,11 @@ create table if not exists public.sessions (
   hours        numeric(4,1) check (hours >= 0),
   note         text,
   source       text not null default 'clock' check (source in ('clock', 'manual')),
-  -- True when a forgotten clock-out was capped by max_session_minutes.
+  -- Closed by the system rather than by the mentor tapping out.
   auto_closed  boolean not null default false,
+  -- Settled but worth nothing: not clocked out before the cutoff. Kept as
+  -- a row so the mentor can see why, and an officer can override.
+  voided       boolean not null default false,
   edited_by    uuid references public.profiles(id) on delete set null,
   created_at   timestamptz not null default now()
 );
@@ -342,15 +361,22 @@ $fn$;
 -- 9. settle_session — the one place the rounding rule exists. Shared by
 --    the mentor clocking out and by the auto-close path.
 -- ---------------------------------------------------------------------
+-- The cutoff instant for a service date, in the club's timezone.
+create or replace function public.cutoff_at(p_on_date date)
+returns timestamptz language sql stable security definer set search_path = public as $fn$
+  select (p_on_date + coalesce(
+            (select cutoff_time from public.club_settings where id), '19:00'::time
+          )) at time zone public.club_tz();
+$fn$;
+
 create or replace function public.settle_session(p_id uuid, p_auto boolean default false)
 returns public.sessions
 language plpgsql security definer set search_path = public as $fn$
 declare
-  cfg      public.club_settings%rowtype;
-  s        public.sessions%rowtype;
-  v_raw    integer;
-  v_billed integer;
-  v_row    public.sessions%rowtype;
+  cfg    public.club_settings%rowtype;
+  s      public.sessions%rowtype;
+  v_raw  integer;
+  v_row  public.sessions%rowtype;
 begin
   select * into cfg from public.club_settings where id;
   select * into s from public.sessions where id = p_id and clock_out_at is null;
@@ -358,26 +384,36 @@ begin
     raise exception 'not_clocked_in: there is no open session to close' using errcode = '22023';
   end if;
 
-  v_raw    := floor(extract(epoch from (now() - s.clock_in_at)) / 60)::integer;
-  v_billed := least(v_raw, cfg.max_session_minutes);
+  v_raw := floor(extract(epoch from (now() - s.clock_in_at)) / 60)::integer;
 
-  -- Below the grace window this was a mis-tap, not a shift. Drop the row
-  -- rather than leave a 0.0-hour entry cluttering someone's log, and return
-  -- NULL to say so.
-  --
-  -- Deleting and RETURNING, rather than deleting and RAISING, is deliberate:
-  -- a raise aborts the statement, which would roll the delete back and leave
-  -- the mentor clocked in forever with a message saying they were not.
-  if v_billed < cfg.grace_minutes then
+  -- Below the grace window this was a mis-tap, not a shift. Delete and
+  -- return NULL — never RAISE, which would roll the delete back and leave
+  -- the mentor clocked in with a message saying they were not.
+  if v_raw < cfg.grace_minutes then
     delete from public.sessions where id = s.id;
     return null;
+  end if;
+
+  -- Past the cutoff the session is settled but worth nothing. The row
+  -- stays so the mentor can see why, and so an officer can override.
+  if now() > public.cutoff_at(s.on_date) then
+    update public.sessions
+       set clock_out_at = now(),
+           raw_minutes  = v_raw,
+           hours        = 0,
+           voided       = true,
+           auto_closed  = p_auto
+     where id = s.id
+     returning * into v_row;
+    return v_row;
   end if;
 
   update public.sessions
      set clock_out_at = now(),
          raw_minutes  = v_raw,
-         hours        = public.round_generous(v_billed, cfg.round_minutes),
-         auto_closed  = p_auto or v_raw > cfg.max_session_minutes
+         hours        = public.round_generous(v_raw, cfg.round_minutes),
+         voided       = false,
+         auto_closed  = p_auto
    where id = s.id
    returning * into v_row;
 
@@ -392,13 +428,11 @@ create or replace function public.clock_in(p_code text)
 returns public.sessions
 language plpgsql security definer set search_path = public as $fn$
 declare
-  cfg     public.club_settings%rowtype;
   v_uid   uuid := auth.uid();
   v_today date := public.club_today();
   v_code  char(6);
   v_open  public.sessions%rowtype;
   v_row   public.sessions%rowtype;
-  v_mins  integer;
 begin
   if v_uid is null then
     raise exception 'not_signed_in: sign in first' using errcode = '42501';
@@ -408,29 +442,29 @@ begin
       using errcode = '42501';
   end if;
 
-  select * into cfg from public.club_settings where id;
+  if now() > public.cutoff_at(v_today) then
+    raise exception 'past_cutoff: the desk is closed for today - clocking in now would not count'
+      using errcode = '22023';
+  end if;
 
-  select c.code into v_code from public.daily_codes c where c.on_date = v_today;
+  select c.in_code into v_code from public.daily_codes c where c.on_date = v_today;
   if v_code is null then
-    raise exception 'no_code_today: no code has been posted for today yet - ask an officer'
+    raise exception 'no_code_today: no codes have been posted for today yet - ask an officer'
       using errcode = '22023';
   end if;
 
   -- Digits only, so spaces and dashes typed on a phone still match.
   if regexp_replace(coalesce(p_code, ''), '\D', '', 'g') is distinct from btrim(v_code::text) then
-    raise exception 'bad_code: that is not today''s code' using errcode = '22023';
+    raise exception 'bad_code: that is not today''s sign-in code' using errcode = '22023';
   end if;
 
-  -- A session left open from an earlier day (or one that has run past the
-  -- cap) is settled here rather than blocking today's clock-in forever.
+  -- A session left open from an earlier day is settled (and, being past
+  -- its own cutoff, voided) rather than blocking today's clock-in forever.
   select * into v_open from public.sessions
    where user_id = v_uid and clock_out_at is null;
 
   if found then
-    v_mins := floor(extract(epoch from (now() - v_open.clock_in_at)) / 60)::integer;
-    if v_open.on_date < v_today or v_mins > cfg.max_session_minutes then
-      -- Settles it, or drops it if it was too short to credit. Either way
-      -- the desk is clear for a new one.
+    if v_open.on_date < v_today then
       perform public.settle_session(v_open.id, true);
     else
       raise exception 'already_clocked_in: you are already clocked in - clock out first'
@@ -449,13 +483,14 @@ $fn$;
 -- ---------------------------------------------------------------------
 -- 11. clock_out(note)
 -- ---------------------------------------------------------------------
-create or replace function public.clock_out(p_note text default null)
+create or replace function public.clock_out(p_code text, p_note text default null)
 returns public.sessions
 language plpgsql security definer set search_path = public as $fn$
 declare
-  v_uid uuid := auth.uid();
-  s     public.sessions%rowtype;
-  v_row public.sessions%rowtype;
+  v_uid  uuid := auth.uid();
+  s      public.sessions%rowtype;
+  v_code char(6);
+  v_row  public.sessions%rowtype;
 begin
   if v_uid is null then
     raise exception 'not_signed_in: sign in first' using errcode = '42501';
@@ -466,11 +501,21 @@ begin
     raise exception 'not_clocked_in: you are not clocked in' using errcode = '22023';
   end if;
 
+  -- The out code is read for the session's OWN date, so someone who left a
+  -- session open overnight cannot close it with tomorrow's note.
+  select c.out_code into v_code from public.daily_codes c where c.on_date = s.on_date;
+  if v_code is null then
+    raise exception 'no_code_today: no sign-out code was posted for that day - ask an officer'
+      using errcode = '22023';
+  end if;
+
+  if regexp_replace(coalesce(p_code, ''), '\D', '', 'g') is distinct from btrim(v_code::text) then
+    raise exception 'bad_code: that is not today''s sign-out code' using errcode = '22023';
+  end if;
+
   v_row := public.settle_session(s.id, false);
 
-  -- NULL means the session was under the grace window and has been removed.
-  -- The caller reads a null result as "nothing was logged"; raising here
-  -- would undo the removal.
+  -- NULL means it was under the grace window and has been removed.
   if v_row.id is null then
     return null;
   end if;
@@ -481,6 +526,31 @@ begin
   end if;
 
   return v_row;
+end;
+$fn$;
+
+-- Settles every session left open past its cutoff. The officers' Hours tab
+-- calls this on load, so the log tidies itself without needing pg_cron.
+create or replace function public.close_stale_sessions()
+returns integer
+language plpgsql security definer set search_path = public as $fn$
+declare
+  r     record;
+  n     integer := 0;
+begin
+  if not public.is_officer() then
+    raise exception 'officers_only' using errcode = '42501';
+  end if;
+
+  for r in
+    select id from public.sessions
+     where clock_out_at is null and now() > public.cutoff_at(on_date)
+  loop
+    perform public.settle_session(r.id, true);
+    n := n + 1;
+  end loop;
+
+  return n;
 end;
 $fn$;
 
