@@ -124,6 +124,8 @@ export interface DailyCode {
   on_date: string
   code: string
   created_at: string
+  /** Which officer issued it. Returned by today_code()/rotate_code(). */
+  created_by: string | null
 }
 
 export const ROLE_LABEL: Record<Role, string> = {

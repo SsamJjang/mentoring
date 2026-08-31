@@ -255,8 +255,12 @@ $fn$;
 -- Officers only. Creates today's code the first time it is asked for, so
 -- there is no cron job to forget — the code exists the moment someone looks
 -- at it, and a new date means a new row means a new code.
+-- Returns SETOF the table's own row type rather than a RETURNS TABLE list.
+-- Naming the output columns on_date/code/created_at would make them OUT
+-- parameters, and `on conflict (on_date)` then cannot tell the parameter from
+-- the column — "column reference on_date is ambiguous".
 create or replace function public.today_code()
-returns table (on_date date, code char(6), created_at timestamptz)
+returns setof public.daily_codes
 language plpgsql security definer set search_path = public as $fn$
 declare
   d date := public.club_today();
@@ -270,14 +274,13 @@ begin
   values (d, public.new_code(), auth.uid())
   on conflict (on_date) do nothing;
 
-  return query
-    select c.on_date, c.code, c.created_at from public.daily_codes c where c.on_date = d;
+  return query select * from public.daily_codes where on_date = d;
 end;
 $fn$;
 
 -- Burn today's code and issue a new one — for when the sticky note walks off.
 create or replace function public.rotate_code()
-returns table (on_date date, code char(6), created_at timestamptz)
+returns setof public.daily_codes
 language plpgsql security definer set search_path = public as $fn$
 declare
   d date := public.club_today();
@@ -292,8 +295,7 @@ begin
   on conflict (on_date) do update
     set code = public.new_code(), created_at = now(), created_by = auth.uid();
 
-  return query
-    select c.on_date, c.code, c.created_at from public.daily_codes c where c.on_date = d;
+  return query select * from public.daily_codes where on_date = d;
 end;
 $fn$;
 
